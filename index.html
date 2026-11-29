@@ -283,7 +283,7 @@ function init3D() {
 
   // Load model — prefer higher quality Mustang GLB
   const loader = new THREE.GLTFLoader();
-  loader.load('models/mustangGT.glb', (gltf) => {
+  loader.load('models/mustanggt.glb', (gltf) => {
     car = gltf.scene;
     car.traverse((child) => {
       if (child.isMesh) {
