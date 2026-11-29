@@ -1,0 +1,9 @@
+{
+  "name": "StangChex",
+  "short_name": "StangChex",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0a0c10",
+  "theme_color": "#0a0c10",
+  "icons": []
+}
