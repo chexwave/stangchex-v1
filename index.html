@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0c10">
+<title>StangChex — SN95 Command Center</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+:root {
+  --bg: #0a0c10;
+  --panel: #14171e;
+  --accent: #3b9eff;
+  --accent2: #ff3b3b;
+  --text: #f0f0f0;
+  --muted: #7a7f8a;
+  --blue: #1a4a7a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.header {
+  background: var(--panel);
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #2a2e36;
+  z-index: 100;
+}
+.header h1 { font-size: 1.1rem; font-weight: 600; }
+.tabs {
+  display: flex;
+  background: #0f1218;
+  border-bottom: 1px solid #2a2e36;
+  overflow-x: auto;
+}
+.tab {
+  flex: 1;
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.content {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+.view { display: none; height: 100%; width: 100%; }
+.view.active { display: block; }
+#viewer-container { width: 100%; height: 100%; }
+#three-canvas { width: 100%; height: 100%; display: block; }
+.panel {
+  position: absolute;
+  background: rgba(20, 23, 30, 0.9);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid #2a2e36;
+  z-index: 10;
+  max-width: 90%;
+}
+.bottom-controls {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 20;
+}
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid #2a2e36;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+button.primary { background: var(--accent); color: #fff; border: none; }
+.log-list, .parts-list, .manuals-list {
+  padding: 12px;
+  overflow-y: auto;
+  height: 100%;
+}
+.log-item, .part-item, .manual-item {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid #2a2e36;
+}
+.log-item h3, .part-item h3, .manual-item h3 { font-size: 0.95rem; margin-bottom: 4px; }
+.meta { font-size: 0.75rem; color: var(--muted); }
+.form {
+  padding: 16px;
+  background: var(--panel);
+  margin: 12px;
+  border-radius: 12px;
+}
+input, select, textarea {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: #0f1218;
+  border: 1px solid #2a2e36;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+.profile-card {
+  padding: 16px;
+}
+.profile-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2a2e36; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <h1>StangChex</h1>
+    <span style="font-size:0.75rem; color:var(--muted);">1998 GT • K6 Blue</span>
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-view="viewer">3D</div>
+    <div class="tab" data-view="profile">Profile</div>
+    <div class="tab" data-view="log">Log</div>
+    <div class="tab" data-view="parts">Parts</div>
+    <div class="tab" data-view="manuals">Manuals</div>
+  </div>
+  <div class="content">
+    <!-- 3D Viewer -->
+    <div class="view active" id="viewer">
+      <div id="viewer-container">
+        <canvas id="three-canvas"></canvas>
+      </div>
+      <div class="bottom-controls">
+        <button onclick="resetCamera()">Reset View</button>
+        <button onclick="togglePaint()">Toggle Paint</button>
+      </div>
+    </div>
+
+    <!-- Profile -->
+    <div class="view" id="profile">
+      <div class="profile-card">
+        <div class="profile-row"><span>Year</span><span>1998</span></div>
+        <div class="profile-row"><span>Model</span><span>Mustang GT Coupe</span></div>
+        <div class="profile-row"><span>Engine</span><span>4.6L SOHC 2V</span></div>
+        <div class="profile-row"><span>Paint</span><span>Atlantic Blue Metallic (K6)</span></div>
+        <div class="profile-row"><span>Notes</span><span>Default model — edit in Profile</span></div>
+        <div class="profile-row"><span>Status</span><span>Project — just acquired</span></div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="view" id="log">
+      <div class="form">
+        <input id="log-date" type="date">
+        <input id="log-odo" type="number" placeholder="Odometer">
+        <select id="log-cat">
+          <option>Milestone</option><option>Service</option><option>Parts</option><option>Issue</option><option>Research</option>
+        </select>
+        <textarea id="log-desc" rows="3" placeholder="Description / notes"></textarea>
+        <button class="primary" onclick="addLog()">Add Entry</button>
+      </div>
+      <div id="log-list" class="log-list"></div>
+    </div>
+
+    <!-- Parts -->
+    <div class="view" id="parts">
+      <div id="parts-list" class="parts-list"></div>
+    </div>
+
+    <!-- Manuals -->
+    <div class="view" id="manuals">
+      <div class="manuals-list">
+        <div class="manual-item">
+          <h3>Oil Change</h3>
+          <p class="meta">4.6L 2V — 5W-30, ~5.5 qt with filter</p>
+          <p>Remove undertray if present. Drain plug rear of pan. Filter on passenger side. Torque drain plug carefully.</p>
+        </div>
+        <div class="manual-item">
+          <h3>Spark Plugs</h3>
+          <p class="meta">Motorcraft or Autolite equivalent</p>
+          <p>Coil-on-plug. Pull coils, use spark plug socket with extension. Gap check recommended.</p>
+        </div>
+        <div class="manual-item">
+          <h3>Cold Air Intake</h3>
+          <p class="meta">Common first mod</p>
+          <p>BBK or C&L style fenderwell. Requires MAF recal or tune for best results on NPI 4.6.</p>
+        </div>
+        <div class="manual-item">
+          <h3>Door Jamb Paint Code</h3>
+          <p class="meta">EXT PNT label</p>
+          <p>Open driver’s door. Look for certification sticker. Code after EXT PNT is K6 or K7.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.view).classList.add('active');
+    if (tab.dataset.view === 'viewer') onWindowResize();
+  });
+});
+
+// 3D Scene
+let scene, camera, renderer, controls, car;
+let currentPaint = 0x1a4a7a; // Atlantic Blue-ish
+
+function init3D() {
+  const container = document.getElementById('viewer-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0c10);
+  scene.fog = new THREE.Fog(0x0a0c10, 10, 40);
+
+  camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(6, 2.5, 8);
+
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('three-canvas'), antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.maxPolarAngle = Math.PI / 2.1;
+  controls.minDistance = 3;
+  controls.maxDistance = 20;
+
+  // Lighting
+  const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+  scene.add(ambient);
+
+  const hemi = new THREE.HemisphereLight(0x87ceeb, 0x080820, 0.6);
+  scene.add(hemi);
+
+  const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+  dir.position.set(5, 10, 7);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(2048, 2048);
+  scene.add(dir);
+
+  const fill = new THREE.DirectionalLight(0x3b9eff, 0.4);
+  fill.position.set(-5, 5, -5);
+  scene.add(fill);
+
+  // Ground
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(40, 40),
+    new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Load model — prefer higher quality Mustang GLB
+  const loader = new THREE.GLTFLoader();
+  loader.load('models/mustangGT.glb', (gltf) => {
+    car = gltf.scene;
+    car.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+        if (child.material && (child.name.toLowerCase().includes('body') || child.name.toLowerCase().includes('paint') || !child.name)) {
+          child.material = new THREE.MeshPhysicalMaterial({
+            color: currentPaint,
+            metalness: 0.75,
+            roughness: 0.22,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.08,
+            envMapIntensity: 1.0
+          });
+        }
+      }
+    });
+    const box = new THREE.Box3().setFromObject(car);
+    const size = box.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const scale = 4.5 / maxDim;
+    car.scale.setScalar(scale);
+    car.position.y = -box.min.y * scale + 0.1;
+    scene.add(car);
+  }, undefined, (err) => {
+    console.warn('Mustang GT model failed, falling back', err);
+    loader.load('models/sports-car-01.glb', (gltf) => {
+      car = gltf.scene;
+      car.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          child.material = new THREE.MeshStandardMaterial({
+            color: currentPaint,
+            metalness: 0.7,
+            roughness: 0.25
+          });
+        }
+      });
+      car.scale.set(1.2, 1.2, 1.2);
+      car.position.y = 0.4;
+      scene.add(car);
+    });
+  });
+
+  animate();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function onWindowResize() {
+  const container = document.getElementById('viewer-container');
+  if (!container || !camera || !renderer) return;
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+}
+window.addEventListener('resize', onWindowResize);
+
+function resetCamera() {
+  camera.position.set(6, 2.5, 8);
+  controls.reset();
+}
+
+function togglePaint() {
+  currentPaint = currentPaint === 0x1a4a7a ? 0x0066cc : 0x1a4a7a;
+  if (car) {
+    car.traverse((child) => {
+      if (child.isMesh && child.material) {
+        child.material.color.setHex(currentPaint);
+      }
+    });
+  }
+}
+
+// Log system (localStorage)
+let logs = JSON.parse(localStorage.getItem('sn95-logs') || '[]');
+if (logs.length === 0) {
+  logs = [
+    { date: '2026-11-25', odo: '', cat: 'Milestone', desc: 'Purchased as project car.' },
+    { date: '2026-11-29', odo: '', cat: 'Research', desc: 'Paint looks like K6 Atlantic Blue Metallic.' }
+  ];
+}
+
+function renderLogs() {
+  const list = document.getElementById('log-list');
+  list.innerHTML = logs.map(l => `
+    <div class="log-item">
+      <h3>${l.cat}</h3>
+      <p class="meta">${l.date} ${l.odo ? '• ' + l.odo + ' mi' : ''}</p>
+      <p>${l.desc}</p>
+    </div>
+  `).join('');
+}
+
+function addLog() {
+  const entry = {
+    date: document.getElementById('log-date').value || new Date().toISOString().split('T')[0],
+    odo: document.getElementById('log-odo').value,
+    cat: document.getElementById('log-cat').value,
+    desc: document.getElementById('log-desc').value
+  };
+  logs.unshift(entry);
+  localStorage.setItem('sn95-logs', JSON.stringify(logs));
+  renderLogs();
+  document.getElementById('log-desc').value = '';
+}
+
+// Parts placeholder
+function renderParts() {
+  document.getElementById('parts-list').innerHTML = `
+    <div class="part-item">
+      <h3>Coming Soon</h3>
+      <p class="meta">Parts & upgrades database</p>
+      <p>Add your first mod or replacement part here.</p>
+    </div>
+  `;
+}
+
+renderLogs();
+renderParts();
+init3D();
+</script>
+</body>
+</html>
